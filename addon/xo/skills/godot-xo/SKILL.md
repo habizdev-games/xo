@@ -220,7 +220,7 @@ xo <command> [<subcommand>] --help
 ### The session loop
 
 1. Orient. `xo editor state` shows the Godot version, the project, the current scene, the play status, `game_automation`, and `new_errors_since_last_request`.
-2. Discover. `xo scene tree` or `xo node find` return the exact node paths. `xo file read` shows a file as the editor sees it.
+2. Discover. `xo scene tree` or `xo node find` return the exact node paths. `xo file read` reads the saved file on disk.
 3. Act. Use the structured command for the task (see the routing table below). Use `xo batch` when several steps must succeed or fail together. Use `xo eval` only when no structured command can do the job.
 4. Verify. Run `xo editor state` for new errors, and `xo editor output` for prints and warnings. Run `xo project run --wait` to play the result when the next step must control the live game. `xo project run` saves the in-memory edits first, unless you add `--no-save`.
    - After a script change, read the `diagnostics` in the reply of `xo script create` or `xo script patch`. `xo file edit` does not check the script, so run `xo script check` after you use it on a `.gd` file.
