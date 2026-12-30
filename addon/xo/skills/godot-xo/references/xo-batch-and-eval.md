@@ -91,7 +91,7 @@ Use `xo eval --file` for these tasks.
 
   The scene file then has `[editable path="Model"]`.
 - **Set a typed array export**, for example `Array[PackedScene]`, which `node property set` cannot express. Make the typed array in GDScript and assign it with `set()`.
-- **Bake a `NavigationRegion3D`.** Set `geometry_source_geometry_mode`, `geometry_collision_mask`, and `filter_baking_aabb` on its `NavigationMesh`, then call `bake_navigation_mesh(false)`.
+- **Bake a `NavigationRegion3D`.** Set `geometry_source_geometry_mode`, `geometry_collision_mask`, and `filter_baking_aabb` on its `NavigationMesh`, then run `xo navigation bake <region-path>`.
 - **Make an audio bus layout.** Use `AudioServer.add_bus` and `AudioServer.add_bus_effect`, then `ResourceSaver.save(AudioServer.generate_bus_layout(), "res://default_bus_layout.tres")`.
 - **Measure a model.** Make an instance of the scene, merge the `get_aabb()` of each `VisualInstance3D` in global space, then free the instance.
 - **Make a resource with sub-resources**, for example an `Environment` with a `ProceduralSkyMaterial`, or a `ParticleProcessMaterial` with curve textures. Save it with `ResourceSaver.save`. First look for a builder in [xo-content-builders.md](xo-content-builders.md).
