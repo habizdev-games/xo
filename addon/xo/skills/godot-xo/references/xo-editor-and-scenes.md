@@ -82,7 +82,7 @@ xo editor screenshot --source game --allow-stale /tmp/game.png           # last 
 
 Flags:
 
-- `--source`: `viewport` (3D, the default), `viewport2d` (2D), `cinematic`, or `game`.
+- `--source`: `auto` (the default), `viewport` (3D), `viewport2d` (2D), `cinematic`, or `game`.
 - `--max-resolution N`: the maximum length of the longest edge (default 640). `0` keeps the native resolution.
 - `--view-target "/Player,/Enemy"`: a comma-separated list of `Node3D` paths to put in the frame. Use it only with `--source viewport`.
 - `--coverage`: with `--view-target`, writes more than one image to show all the targets. The output path becomes a base name, and each file gets a suffix.
