@@ -43,7 +43,7 @@ In JSON output, a rejected dry run and a successful dry run both return one resu
 
 ## Evaluate GDScript in the editor
 
-`xo eval` runs GDScript in the editor as an `@tool extends EditorScript`. Use it only for work that no structured command can do: custom inspections, bulk edits on many nodes, and `EditorInterface` calls. When a structured command can do the task, use that command. Structured commands validate the input, give clear replies, and go into the undo history.
+`xo eval` runs GDScript in the editor as an `@tool extends EditorScript`. Use it only for work that no structured command can do: custom inspections, bulk edits on many nodes, and `EditorInterface` calls. When a structured command can do the task, use that command. Structured commands validate the input and give clear replies.
 
 ```sh
 xo eval 'Engine.get_version_info()'
