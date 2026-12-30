@@ -32,6 +32,52 @@ The build produces:
 - `build/addon/xo/`: the unified addon (`xo.gdextension`, `bin/libxo.*`, `cli/<platform>/xo[.exe]`, and `skills/godot-xo/`).
 - `build/xo_unit_tests`: the unit tests.
 
+## Internal Linux binary releases
+
+The CI workflow builds and tests native Linux x86-64 and ARM64 payloads on
+Ubuntu 24. Each architecture is compiled once; the Godot compatibility jobs
+reuse that exact build output. Pull requests and manual runs validate both
+architectures but do not publish. A push to `main` automatically packages and
+publishes an internal pre-release after validation. To publish manually, run
+the workflow with **Run workflow** and set the `publish_release` boolean to
+`true`; leaving it at its default `false` performs validation only.
+
+Each release is immutable and identified by the project `VERSION` plus the
+source commit, for example `v0.1.0-internal.b079d9b`. The same tag is passed to
+the build as `XO_RELEASE_TAG`, so `xo --version` reports the release version.
+The release attaches per-archive SHA-256 checksums and a JSON manifest recording
+the fork and upstream commits, Godot compatibility and validation versions,
+supported architectures, archive names and build time. Rerunning the workflow for an existing
+commit-scoped release leaves its tag and assets unchanged.
+
+The build and integration jobs validate each native payload before packaging
+creates a ZIP and checksum for that architecture, plus the shared manifest.
+Packaging never causes another compile.
+
+Separate native Linux archives are named
+`addon-xo-v<version>-linux-x86_64.zip` and
+`addon-xo-v<version>-linux-arm64.zip`. For example, version `0.1.0` built
+from commit `b079d9b` produces `v0.1.0-internal.b079d9b` archives. Each extracts
+into the root of a Godot project; download the archive matching the target:
+
+```text
+addons/xo/
+|-- xo.gdextension
+|-- bin/
+|   `-- libxo.linux.template_debug.<arch>.so
+|-- cli/
+|   `-- linux-<arch>/xo
+|-- skills/godot-xo/...
+|-- LICENSE
+`-- addon-logo.png
+```
+
+The CLI and GDExtension are one release unit. The native CLI controls the
+matching GDExtension loaded by the Godot editor, and both native archives are
+built from the same fork commit in Release configuration. These archives do
+not contain the Godot editor or Godot's official export templates; version and
+distribute those separately.
+
 ## Use
 
 ```sh
