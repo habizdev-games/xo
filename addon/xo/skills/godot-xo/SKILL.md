@@ -108,7 +108,7 @@ try {
 ### Code-Mode JavaScript conventions
 
 - **Globals**: `tools.xo_*()`, `searchTools(query, opts?)`, `describeTool(nameOrNames)`, `describeNamespace(ns)`, `ALL_TOOLS`, `text(...)` (`console.log`), `image(result)`, and `tempPath(filename?)`.
-- **Canonical keys & Variant values**: Pass exact `snake_case` keys from `describe_tool`. Use plain JS literals for primitives and strings (`100`, `true`, `"Hero"`). Use `null` to clear a property. Typed vector/color/basis fields accept numeric arrays (`[1, 2, 3]`, `[1, 0, 0, 1]`) or `"#rrggbb"` / `"#rrggbbaa"` for `Color`. General Godot expressions use `{variant_expression: "Vector3(0, 1, 5)"}`.
+- **Canonical keys & Variant values**: Pass exact keys from `describe_tool`. Use plain JS literals for primitives and strings (`100`, `true`, `"Hero"`). Use `null` to clear a property. Typed vector/color/basis fields accept numeric arrays (`[1, 2, 3]`, `[1, 0, 0, 1]`) or `"#rrggbb"` / `"#rrggbbaa"` for `Color`. General Godot expressions use `{variant_expression: "Vector3(0, 1, 5)" }`.
 - **Check `batch.ok` before saving**: Only call `xo_scene_save({})` when `batch.ok` is `true`.
 
 ```javascript
