@@ -106,7 +106,7 @@ The `errors` array of the reply also contains warnings, as entries that start wi
 xo test list                                       # suites and their test names
 xo test run                                        # everything; exit code 40 unless all passed
 xo test run --suite test_player --test 'test_jump*' --exclude test_slow --full
-xo test run --timeout 60                           # stops early with partial=true; checks only between tests, so it cannot stop an infinite loop without await
+xo test run --timeout 60                           # stops early with partial=true; checks between tests and while awaiting; it cannot stop an infinite loop without await
 xo test last                                       # the previous run's full report
 ```
 

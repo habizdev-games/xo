@@ -25,7 +25,7 @@ The guidance in this skill is a set of defaults. It is not a standard that a pro
 ## Acting on the project with `xo`
 
 <!--xo-cli-only-->
-The `xo` command controls a running Godot editor from the shell. The editor must have the xo addon (a GDExtension in `res://addons/xo/`). <!--xo-direct-only--><!--xo-path-only-->The command might not be on the path, so run it as {{xo}}.<!--xo-quoted-only--> Keep the quotes. In PowerShell, put `&` before the quoted path.<!--/xo-quoted-only--><!--/xo-path-only--><!--xo-name-only-->Run it as `xo`.<!--/xo-name-only--> <!--/xo-direct-only-->Use `xo` when the user asks you to inspect, change, or run a Godot project that is open in the editor. Use it instead of direct file edits or other indirect methods. The editor can keep unsaved changes that are not on the disk, so read and write project files through `xo`. Each `xo` edit goes into the undo history of the editor.
+The `xo` command controls a running Godot editor from the shell. The editor must have the xo addon (a GDExtension in `res://addons/xo/`). <!--xo-direct-only--><!--xo-path-only-->The command might not be on the path, so run it as {{xo}}.<!--xo-quoted-only--> Keep the quotes. In PowerShell, put `&` before the quoted path.<!--/xo-quoted-only--><!--/xo-path-only--><!--xo-name-only-->Run it as `xo`.<!--/xo-name-only--> <!--/xo-direct-only-->Use `xo` when the user asks you to inspect, change, or run a Godot project that is open in the editor. Use it instead of direct file edits or other indirect methods. The editor can keep unsaved changes that are not on the disk, so read and write project files through `xo`.
 <!--xo-bundled-only-->
 
 ### Running `xo`
@@ -85,7 +85,7 @@ The `xo` MCP server (`xo mcp`) controls a running Godot editor through **three C
 2. **`xo_inspect`** (read-only JS, default 30 s / max 120 s): Inspect scenes, nodes, scripts, resources, game state, screenshots, and read-only `dry_run: true` batches. Mutating calls fail with `denied:`.
 3. **`xo_execute`** (full JS, default 60 s / max 600 s; omitted under `--read-only`): Edit scenes, nodes, scripts, shaders, and resources; run atomic `xo_batch` edits; run or test the game; evaluate GDScript.
 
-Use `xo mcp` whenever the project is open in Godot. Do not edit project files directly while the editor runs. The editor keeps unsaved changes in memory, and `xo` edits record undo history.
+Use `xo mcp` whenever the project is open in Godot. Do not edit project files directly while the editor runs. The editor keeps unsaved changes in memory.
 
 If no editor is running, start one from a shell (or ask the user to open the project).<!--xo-bundled-only--> Run the bundled binary in `addons/xo/cli/<platform>/xo[.exe]` (`macos-universal/xo`, `linux-x86_64/xo`, `linux-arm64/xo`, `windows-x86_64/xo.exe`, `windows-arm64/xo.exe`) with `launch --path <project folder>`. If it is absent, fall back to <!--xo-path-only-->`xo` on `PATH` or {{xo}}<!--/xo-path-only--><!--xo-name-only-->`xo` on `PATH`<!--/xo-name-only-->.<!--/xo-bundled-only--><!--xo-direct-only--> Run `{{xo}} launch --path <project folder>`.<!--/xo-direct-only--> The same binary provides `doctor`, `api`, and `js` in the terminal.
 
@@ -108,7 +108,7 @@ try {
 ### Code-Mode JavaScript conventions
 
 - **Globals**: `tools.xo_*()`, `searchTools(query, opts?)`, `describeTool(nameOrNames)`, `describeNamespace(ns)`, `ALL_TOOLS`, `text(...)` (`console.log`), `image(result)`, and `tempPath(filename?)`.
-- **Canonical keys & Variant values**: Pass exact `snake_case` keys from `describe_tool`. Use plain JS literals for primitives and strings (`100`, `true`, `"Hero"`). Use `null` to clear a property. Typed vector/color/basis fields accept numeric arrays (`[1, 2, 3]`, `[1, 0, 0, 1]`) or `"#rrggbb"` / `"#rrggbbaa"` for `Color`. General Godot expressions use `{variant_expression: "Vector3(0, 1, 5)"}`.
+- **Canonical keys & Variant values**: Pass exact keys from `describe_tool`. Use plain JS literals for primitives and strings (`100`, `true`, `"Hero"`). Use `null` to clear a property. Typed vector/color/basis fields accept numeric arrays (`[1, 2, 3]`, `[1, 0, 0, 1]`) or `"#rrggbb"` / `"#rrggbbaa"` for `Color`. General Godot expressions use `{variant_expression: "Vector3(0, 1, 5)" }`.
 - **Check `batch.ok` before saving**: Only call `xo_scene_save({})` when `batch.ok` is `true`.
 
 ```javascript
@@ -220,7 +220,7 @@ xo <command> [<subcommand>] --help
 ### The session loop
 
 1. Orient. `xo editor state` shows the Godot version, the project, the current scene, the play status, `game_automation`, and `new_errors_since_last_request`.
-2. Discover. `xo scene tree` or `xo node find` return the exact node paths. `xo file read` shows a file as the editor sees it.
+2. Discover. `xo scene tree` or `xo node find` return the exact node paths. `xo file read` reads the saved file on disk.
 3. Act. Use the structured command for the task (see the routing table below). Use `xo batch` when several steps must succeed or fail together. Use `xo eval` only when no structured command can do the job.
 4. Verify. Run `xo editor state` for new errors, and `xo editor output` for prints and warnings. Run `xo project run --wait` to play the result when the next step must control the live game. `xo project run` saves the in-memory edits first, unless you add `--no-save`.
    - After a script change, read the `diagnostics` in the reply of `xo script create` or `xo script patch`. `xo file edit` does not check the script, so run `xo script check` after you use it on a `.gd` file.

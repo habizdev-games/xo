@@ -72,7 +72,7 @@ After you change a script that has `@export` properties, reload each open scene 
 Use `editor screenshot` to see what the editor or the game shows before and after a change. Follow the screenshot rules in step 4 of the session loop in SKILL.md: clear the selection first, and look at the image before you describe it.
 
 ```sh
-xo editor screenshot /tmp/shot.png                                       # the 3D viewport
+xo editor screenshot --source viewport /tmp/shot.png                     # the 3D viewport
 xo editor screenshot --source viewport2d /tmp/2d.png                     # the 2D viewport
 xo editor screenshot --source game /tmp/game.png                         # the running game
 xo editor screenshot --view-target "/Player,/Enemy" --coverage /tmp/shots.png
@@ -82,7 +82,7 @@ xo editor screenshot --source game --allow-stale /tmp/game.png           # last 
 
 Flags:
 
-- `--source`: `viewport` (3D, the default), `viewport2d` (2D), `cinematic`, or `game`.
+- `--source`: `auto` (the default), `viewport` (3D), `viewport2d` (2D), `cinematic`, or `game`.
 - `--max-resolution N`: the maximum length of the longest edge (default 640). `0` keeps the native resolution.
 - `--view-target "/Player,/Enemy"`: a comma-separated list of `Node3D` paths to put in the frame. Use it only with `--source viewport`.
 - `--coverage`: with `--view-target`, writes more than one image to show all the targets. The output path becomes a base name, and each file gets a suffix.

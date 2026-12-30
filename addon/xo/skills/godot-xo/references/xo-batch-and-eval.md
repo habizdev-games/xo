@@ -34,7 +34,7 @@ Exit codes: 30 when `xo` refuses the batch or the batch is not valid, 31 when a 
 Validation rules:
 
 - A step can set an exported property of a script only after an earlier step attaches that script. Put `script attach` before the `node property set` steps for that node.
-- Validation follows `node create`, `node delete`, `node rename`, `node move`, `node duplicate`, and `script attach`. It does not follow the nodes that a `ui build` step creates. If validation rejects a step that uses such a node, run the `ui build` command first, then run the batch.
+- Validation follows `node create`, `node delete`, `node rename`, `node move`, `node duplicate`, `script attach`, and nodes created by `ui build`.
 - Validation accepts any node below an instanced, moved, or renamed subtree, because it cannot see its contents. A step that validation cannot check gets the validation `unchecked`. The step still runs, and a failure still rolls back.
 - A negative number as a value needs no `"--"`. For other positional values that start with `-`, put `"--"` before the value. See the negative-value rule in SKILL.md.
 - A large batch is a good way to build a level. Write the steps to a JSON file, run it with `--dry-run`, and then run it without `--dry-run`.
@@ -43,7 +43,7 @@ In JSON output, a rejected dry run and a successful dry run both return one resu
 
 ## Evaluate GDScript in the editor
 
-`xo eval` runs GDScript in the editor as an `@tool extends EditorScript`. Use it only for work that no structured command can do: custom inspections, bulk edits on many nodes, and `EditorInterface` calls. When a structured command can do the task, use that command. Structured commands validate the input, give clear replies, and go into the undo history.
+`xo eval` runs GDScript in the editor as an `@tool extends EditorScript`. Use it only for work that no structured command can do: custom inspections, bulk edits on many nodes, and `EditorInterface` calls. When a structured command can do the task, use that command. Structured commands validate the input and give clear replies.
 
 ```sh
 xo eval 'Engine.get_version_info()'
@@ -80,7 +80,7 @@ Most compile errors come from `:=` on a value that has no static type. GDScript 
 
 ### Recipes
 
-Use `xo eval --file` for these tasks. No structured command does them.
+Use `xo eval --file` for these tasks.
 
 - **Make an instance editable**, so that the save keeps the changes to its child nodes:
 
@@ -91,7 +91,7 @@ Use `xo eval --file` for these tasks. No structured command does them.
 
   The scene file then has `[editable path="Model"]`.
 - **Set a typed array export**, for example `Array[PackedScene]`, which `node property set` cannot express. Make the typed array in GDScript and assign it with `set()`.
-- **Bake a `NavigationRegion3D`.** Set `geometry_source_geometry_mode`, `geometry_collision_mask`, and `filter_baking_aabb` on its `NavigationMesh`, then call `bake_navigation_mesh(false)`.
+- **Bake a `NavigationRegion3D`.** Set `geometry_source_geometry_mode`, `geometry_collision_mask`, and `filter_baking_aabb` on its `NavigationMesh`, then run `xo navigation bake <region-path>`.
 - **Make an audio bus layout.** Use `AudioServer.add_bus` and `AudioServer.add_bus_effect`, then `ResourceSaver.save(AudioServer.generate_bus_layout(), "res://default_bus_layout.tres")`.
 - **Measure a model.** Make an instance of the scene, merge the `get_aabb()` of each `VisualInstance3D` in global space, then free the instance.
 - **Make a resource with sub-resources**, for example an `Environment` with a `ProceduralSkyMaterial`, or a `ParticleProcessMaterial` with curve textures. Save it with `ResourceSaver.save`. First look for a builder in [xo-content-builders.md](xo-content-builders.md).
