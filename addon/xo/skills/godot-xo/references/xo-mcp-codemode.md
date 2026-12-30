@@ -76,7 +76,7 @@ text({root: tree.root_node.path, dryRun: await tools.xo_batch({steps, dry_run: t
 
 ## GDScript evaluation (`xo_eval`, `xo_game_eval`, `xo_debug_eval`)
 
-Use `xo_eval` only when no structured tool exists (inspect the catalog with `xo_search` first). Structured tools validate arguments, keep undo history, and enforce scene ownership.
+Use `xo_eval` only when no structured tool exists (inspect the catalog with `xo_search` first). Structured tools validate arguments and enforce scene ownership.
 
 - `xo_eval` runs as an `@tool extends EditorScript` with `mode: "expression"` or `mode: "script"`. Its native timeout defaults to **10 s** (max **60 s** via `timeout_ms`). `xo_eval` can bypass scene-ownership checks and is blocked if the server runs with `--no-eval`.
 - **Common compile errors**: GDScript cannot infer static types with `:=` from an untyped `Variant`. Use explicit type annotations (`var p: String = "res://" + f`, `var s: PhysicsDirectSpaceState3D = ...`) and typed math helpers (`maxf`, `minf`, `clampf` instead of `max`, `min`, `clamp` with `:=`).
