@@ -32,6 +32,51 @@ The build produces:
 - `build/addon/xo/`: the unified addon (`xo.gdextension`, `bin/libxo.*`, `cli/<platform>/xo[.exe]`, and `skills/godot-xo/`).
 - `build/xo_unit_tests`: the unit tests.
 
+## Internal Linux binary releases
+
+The `Linux binary release` workflow builds and tests native Linux x86-64 and
+ARM64 payloads on Ubuntu 24. Pull requests and manual runs validate both
+architectures but do not publish. A push to `main` automatically validates,
+packages and publishes an internal pre-release. To publish manually, run the
+workflow with **Run workflow** and set the `publish_release` boolean to
+`true`; leaving it at its default `false` performs validation only.
+
+Each release is immutable and identified by the project `VERSION` plus the
+source commit, for example `v0.1.0-internal.b079d9b`. The same tag is passed to
+the build as `XO_RELEASE_TAG`, so `xo --version` reports the release version.
+The release attaches a SHA-256 checksum and JSON manifest recording the fork
+and upstream commits, Godot compatibility and validation versions, supported
+architectures, and build time. Rerunning the workflow for an existing
+commit-scoped release leaves its tag and assets unchanged.
+
+The build and integration jobs validate each native payload before it is
+staged. Packaging then only merges the validated x86-64 and ARM64 build trees,
+creates the ZIP and emits its checksum and manifest.
+
+The universal Linux archive is named
+`addon-xo-<version>-linux.zip` and extracts into the root of a Godot project:
+
+```text
+addons/xo/
+|-- xo.gdextension
+|-- bin/
+|   |-- libxo.linux.template_debug.x86_64.so
+|   `-- libxo.linux.template_debug.arm64.so
+|-- cli/
+|   |-- linux-x86_64/xo
+|   `-- linux-arm64/xo
+|-- skills/godot-xo/...
+|-- LICENSE
+`-- addon-logo.png
+```
+
+The CLI and GDExtension are one release unit. The native CLI controls the
+matching GDExtension loaded by the Godot editor, while both CLI architectures
+and both extension architectures in the archive are built from the same
+fork commit in Release configuration. This archive does not contain the Godot
+editor or Godot's official export templates; version and distribute those
+separately.
+
 ## Use
 
 ```sh

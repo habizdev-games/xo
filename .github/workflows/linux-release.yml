@@ -1,0 +1,285 @@
+name: Linux binary release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish the immutable internal pre-release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-binary-release-${{ github.sha }}
+  cancel-in-progress: false
+
+env:
+  GODOT_CPP_TAG: godot-4.4-stable
+  GODOT_COMPATIBILITY_MINIMUM: "4.4"
+  GODOT_VALIDATION_VERSIONS: "4.4.1,4.7.2"
+  UPSTREAM_SOURCE_COMMIT: b079d9b8fd7e6414b95e16c7624a853cb10d0bf2
+
+jobs:
+  metadata:
+    name: release metadata
+    runs-on: ubuntu-24.04
+    outputs:
+      release_tag: ${{ steps.release.outputs.release_tag }}
+      package_version: ${{ steps.release.outputs.package_version }}
+      archive_name: ${{ steps.release.outputs.archive_name }}
+      manifest_name: ${{ steps.release.outputs.manifest_name }}
+      build_timestamp: ${{ steps.release.outputs.build_timestamp }}
+      fork_source_commit: ${{ steps.release.outputs.fork_source_commit }}
+      package: ${{ steps.release.outputs.package }}
+      publish: ${{ steps.release.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Configure release identity
+        id: release
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUBLISH_INPUT: ${{ inputs.publish_release == true }}
+          FORK_SOURCE_COMMIT: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < VERSION)"
+          release_tag="v${version}-internal.${FORK_SOURCE_COMMIT:0:7}"
+          package_version="${release_tag#v}"
+          package="false"
+          publish="false"
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            package="true"
+            publish="true"
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" && "$PUBLISH_INPUT" == "true" ]]; then
+            package="true"
+            publish="true"
+          fi
+          {
+            echo "release_tag=$release_tag"
+            echo "package_version=$package_version"
+            echo "archive_name=addon-xo-${package_version}-linux.zip"
+            echo "manifest_name=addon-xo-${package_version}-linux.manifest.json"
+            echo "build_timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "fork_source_commit=$FORK_SOURCE_COMMIT"
+            echo "package=$package"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: build ${{ matrix.architecture }}
+    needs: metadata
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: linux-x86_64
+            os: ubuntu-24.04
+          - architecture: linux-arm64
+            os: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: Fetch godot-cpp
+        shell: bash
+        run: scripts/bootstrap.sh
+      - name: Check generated files
+        shell: bash
+        run: |
+          python -m pip install --quiet pyyaml
+          python tools/gen_protocol.py --check
+          python tools/gen_catalog.py --check
+      - name: Configure Release
+        env:
+          XO_RELEASE_TAG: ${{ needs.metadata.outputs.release_tag }}
+        shell: bash
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build Release
+        shell: bash
+        run: cmake --build build --config Release --parallel 4
+      - name: Unit tests
+        shell: bash
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Stage build output
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/stage/addons"
+          cp -a build/addon/xo "$RUNNER_TEMP/stage/addons/"
+          tar -C "$RUNNER_TEMP/stage" -czf \
+            "$RUNNER_TEMP/xo-stage-${{ matrix.architecture }}.tar.gz" addons
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: xo-stage-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/xo-stage-${{ matrix.architecture }}.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  integration:
+    name: Godot ${{ matrix.godot }} ${{ matrix.architecture }}
+    needs: [metadata, build]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: linux-x86_64
+            os: ubuntu-24.04
+            godot: "4.4.1"
+          - architecture: linux-x86_64
+            os: ubuntu-24.04
+            godot: "4.7.2"
+          - architecture: linux-arm64
+            os: ubuntu-24.04-arm
+            godot: "4.4.1"
+          - architecture: linux-arm64
+            os: ubuntu-24.04-arm
+            godot: "4.7.2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: xo-stage-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/download
+      - name: Extract staged payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/stage"
+          tar -xzf "$RUNNER_TEMP/download/xo-stage-${{ matrix.architecture }}.tar.gz" -C "$RUNNER_TEMP/stage"
+      - name: Fetch Godot ${{ matrix.godot }}
+        shell: bash
+        run: echo "XO_GODOT=$(scripts/fetch-godot.sh ${{ matrix.godot }} "$RUNNER_TEMP/godot")" >> "$GITHUB_ENV"
+      - name: Headless addon integration test
+        env:
+          XO_BUILD_DIR: build-package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build-package/addon
+          cp -a "$RUNNER_TEMP/stage/addons/xo" build-package/addon/
+          cp -a "$RUNNER_TEMP/stage/addons/xo/cli/${{ matrix.architecture }}/xo" build-package/xo
+          python tests/integration/test_basic.py
+
+  assemble:
+    name: assemble universal archive
+    if: ${{ needs.metadata.outputs.package == 'true' }}
+    needs: [metadata, integration]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: xo-stage-linux-*
+          path: ${{ runner.temp }}/stages
+          merge-multiple: true
+      - name: Assemble universal addon
+        env:
+          ARCHIVE_NAME: ${{ needs.metadata.outputs.archive_name }}
+          MANIFEST_NAME: ${{ needs.metadata.outputs.manifest_name }}
+          PACKAGE_VERSION: ${{ needs.metadata.outputs.package_version }}
+          RELEASE_TAG: ${{ needs.metadata.outputs.release_tag }}
+          FORK_SOURCE_COMMIT: ${{ needs.metadata.outputs.fork_source_commit }}
+          BUILD_TIMESTAMP: ${{ needs.metadata.outputs.build_timestamp }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/x86_64" "$RUNNER_TEMP/arm64" "$RUNNER_TEMP/merged"
+          tar -xzf "$RUNNER_TEMP/stages/xo-stage-linux-x86_64.tar.gz" -C "$RUNNER_TEMP/x86_64"
+          tar -xzf "$RUNNER_TEMP/stages/xo-stage-linux-arm64.tar.gz" -C "$RUNNER_TEMP/arm64"
+          cp -a "$RUNNER_TEMP/x86_64/addons" "$RUNNER_TEMP/merged/"
+          cp -a "$RUNNER_TEMP/arm64/addons/xo/bin/libxo.linux.template_debug.arm64.so" \
+            "$RUNNER_TEMP/merged/addons/xo/bin/"
+          cp -a "$RUNNER_TEMP/arm64/addons/xo/cli/linux-arm64" \
+            "$RUNNER_TEMP/merged/addons/xo/cli/"
+
+          mkdir -p dist
+          (cd "$RUNNER_TEMP/merged" && zip -qr "$GITHUB_WORKSPACE/dist/$ARCHIVE_NAME" addons)
+          (cd dist && sha256sum "$ARCHIVE_NAME" > "$ARCHIVE_NAME.sha256")
+          jq -n \
+            --arg package_version "$PACKAGE_VERSION" \
+            --arg release_tag "$RELEASE_TAG" \
+            --arg upstream_source_commit "$UPSTREAM_SOURCE_COMMIT" \
+            --arg fork_source_commit "$FORK_SOURCE_COMMIT" \
+            --arg godot_compatibility_minimum "$GODOT_COMPATIBILITY_MINIMUM" \
+            --arg godot_versions "$GODOT_VALIDATION_VERSIONS" \
+            --arg build_timestamp "$BUILD_TIMESTAMP" \
+            --arg archive "$ARCHIVE_NAME" \
+            '{
+              schema_version: 1,
+              package_version: $package_version,
+              release_tag: $release_tag,
+              upstream_source_commit: $upstream_source_commit,
+              fork_source_commit: $fork_source_commit,
+              godot_compatibility_minimum: $godot_compatibility_minimum,
+              architectures: ["linux-x86_64", "linux-arm64"],
+              godot_versions_used_for_validation: ($godot_versions | split(",")),
+              build_timestamp: $build_timestamp,
+              archive: $archive
+            }' > "dist/$MANIFEST_NAME"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: xo-linux-package
+          path: |
+            dist/${{ needs.metadata.outputs.archive_name }}
+            dist/${{ needs.metadata.outputs.archive_name }}.sha256
+            dist/${{ needs.metadata.outputs.manifest_name }}
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: publish immutable pre-release
+    if: ${{ needs.metadata.outputs.publish == 'true' }}
+    needs: [metadata, assemble]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: xo-linux-package
+          path: ${{ runner.temp }}/package
+      - name: Publish release once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.metadata.outputs.release_tag }}
+          FORK_SOURCE_COMMIT: ${{ needs.metadata.outputs.fork_source_commit }}
+          ARCHIVE_NAME: ${{ needs.metadata.outputs.archive_name }}
+          MANIFEST_NAME: ${{ needs.metadata.outputs.manifest_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists; leaving immutable assets unchanged."
+            gh release download "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --pattern "$MANIFEST_NAME" \
+              --dir "$RUNNER_TEMP/existing" \
+              --clobber
+            published_commit="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["fork_source_commit"])' \
+              "$RUNNER_TEMP/existing/$MANIFEST_NAME")"
+            if [[ "$published_commit" != "$FORK_SOURCE_COMMIT" ]]; then
+              echo "Release tag $RELEASE_TAG is already attached to $published_commit, not $FORK_SOURCE_COMMIT." >&2
+              exit 1
+            fi
+            exit 0
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Tag $RELEASE_TAG already exists without the expected release; refusing to overwrite it." >&2
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" \
+            "$RUNNER_TEMP/package/$ARCHIVE_NAME" \
+            "$RUNNER_TEMP/package/$ARCHIVE_NAME.sha256" \
+            "$RUNNER_TEMP/package/$MANIFEST_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$FORK_SOURCE_COMMIT" \
+            --prerelease \
+            --title "xo $RELEASE_TAG (internal Linux)" \
+            --notes "Immutable internal Linux binary release for fork commit \`$FORK_SOURCE_COMMIT\`, based on upstream commit \`$UPSTREAM_SOURCE_COMMIT\`."

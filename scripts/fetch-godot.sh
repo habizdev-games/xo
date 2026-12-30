@@ -15,7 +15,8 @@ case "$(uname -s)" in
     Linux)
         case "$(uname -m)" in
             aarch64|arm64) ARCH=arm64 ;;
-            *) ARCH=x86_64 ;;
+            x86_64|amd64) ARCH=x86_64 ;;
+            *) echo "fetch-godot.sh: unsupported Linux architecture $(uname -m)" >&2; exit 1 ;;
         esac
         ASSET="Godot_v${TAG}_linux.${ARCH}.zip"; EXE="Godot_v${TAG}_linux.${ARCH}" ;;
     MINGW*|MSYS*|CYGWIN*)

@@ -34,7 +34,7 @@ jobs:
   # Makes the job matrices. It removes the macOS entries unless macOS is on.
   config:
     name: config
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     outputs:
       build: ${{ steps.matrix.outputs.build }}
       integration: ${{ steps.matrix.outputs.integration }}
@@ -50,14 +50,16 @@ jobs:
           # unit tests cannot run there.
           build='[
             {"name": "macos-universal", "os": "macos-14", "cmake_args": "-DCMAKE_OSX_ARCHITECTURES=\"arm64;x86_64\" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"},
-            {"name": "linux-arm64", "os": "ubuntu-22.04-arm", "cmake_args": ""},
+            {"name": "linux-arm64", "os": "ubuntu-24.04-arm", "cmake_args": ""},
             {"name": "windows-arm64", "os": "windows-2022", "cmake_args": "-A ARM64", "cross": true}
           ]'
           # Linux tests all the supported Godot versions. The other OSes test
           # only the newest, for the OS-specific code.
           integration='[
-            {"os": "ubuntu-22.04", "godot": "4.4.1"},
-            {"os": "ubuntu-22.04", "godot": "4.7.2"},
+            {"os": "ubuntu-24.04", "godot": "4.4.1"},
+            {"os": "ubuntu-24.04", "godot": "4.7.2"},
+            {"os": "ubuntu-24.04-arm", "godot": "4.4.1"},
+            {"os": "ubuntu-24.04-arm", "godot": "4.7.2"},
             {"os": "windows-2022", "godot": "4.7.2"},
             {"os": "macos-14", "godot": "4.7.2"}
           ]'
