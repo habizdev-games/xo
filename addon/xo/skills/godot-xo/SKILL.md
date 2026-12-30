@@ -85,7 +85,7 @@ The `xo` MCP server (`xo mcp`) controls a running Godot editor through **three C
 2. **`xo_inspect`** (read-only JS, default 30 s / max 120 s): Inspect scenes, nodes, scripts, resources, game state, screenshots, and read-only `dry_run: true` batches. Mutating calls fail with `denied:`.
 3. **`xo_execute`** (full JS, default 60 s / max 600 s; omitted under `--read-only`): Edit scenes, nodes, scripts, shaders, and resources; run atomic `xo_batch` edits; run or test the game; evaluate GDScript.
 
-Use `xo mcp` whenever the project is open in Godot. Do not edit project files directly while the editor runs. The editor keeps unsaved changes in memory, and `xo` edits record undo history.
+Use `xo mcp` whenever the project is open in Godot. Do not edit project files directly while the editor runs. The editor keeps unsaved changes in memory.
 
 If no editor is running, start one from a shell (or ask the user to open the project).<!--xo-bundled-only--> Run the bundled binary in `addons/xo/cli/<platform>/xo[.exe]` (`macos-universal/xo`, `linux-x86_64/xo`, `linux-arm64/xo`, `windows-x86_64/xo.exe`, `windows-arm64/xo.exe`) with `launch --path <project folder>`. If it is absent, fall back to <!--xo-path-only-->`xo` on `PATH` or {{xo}}<!--/xo-path-only--><!--xo-name-only-->`xo` on `PATH`<!--/xo-name-only-->.<!--/xo-bundled-only--><!--xo-direct-only--> Run `{{xo}} launch --path <project folder>`.<!--/xo-direct-only--> The same binary provides `doctor`, `api`, and `js` in the terminal.
 
