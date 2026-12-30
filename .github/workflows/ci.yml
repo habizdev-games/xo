@@ -177,23 +177,14 @@ jobs:
           tar -xzf "$RUNNER_TEMP/download/xo-stage-${{ matrix.name }}.tar.gz" -C build-package
       - name: Fetch Godot ${{ matrix.godot }}
         run: echo "XO_GODOT=$(scripts/fetch-godot.sh ${{ matrix.godot }} "$RUNNER_TEMP/godot")" >> "$GITHUB_ENV"
-      - name: Build and test non-Linux payload
-        if: ${{ !startsWith(matrix.os, 'ubuntu') }}
+      - name: Build and test
         # dev.sh builds Debug, runs the unit tests, then every integration suite.
         # Each suite uses its own runtime directory (tests/integration/harness.py).
-        run: scripts/dev.sh
-      - name: Test staged Linux payload
-        if: ${{ startsWith(matrix.os, 'ubuntu') }}
+        # Linux tests reuse the Release build artifact staged by the build job.
         env:
-          XO_BUILD_DIR: build-package
-        run: |
-          set -euo pipefail
-          status=0
-          for t in basic $(ls tests/integration/test_*.py | sed 's|.*/test_||; s|\.py$||' | grep -v '^basic$'); do
-            echo "== test_$t"
-            python "tests/integration/test_$t.py" || status=1
-          done
-          exit "$status"
+          XO_BUILD_DIR: ${{ startsWith(matrix.os, 'ubuntu') && 'build-package' || 'build' }}
+          XO_SKIP_BUILD: ${{ startsWith(matrix.os, 'ubuntu') && '1' || '0' }}
+        run: scripts/dev.sh
 
   assemble:
     name: package Linux releases
@@ -213,8 +204,6 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          x86_archive="addon-xo-${RELEASE_TAG}-linux-x86_64.zip"
-          arm_archive="addon-xo-${RELEASE_TAG}-linux-arm64.zip"
           for architecture in linux-x86_64 linux-arm64; do
             archive="addon-xo-${RELEASE_TAG}-${architecture}.zip"
             extracted="$RUNNER_TEMP/package-$architecture"
@@ -225,29 +214,23 @@ jobs:
             (cd "$extracted" && zip -qr "$GITHUB_WORKSPACE/dist/$archive" addons)
             (cd dist && sha256sum "$archive" > "$archive.sha256")
           done
-          jq -n \
-            --arg package_version "${RELEASE_TAG#v}" \
-            --arg release_tag "$RELEASE_TAG" \
-            --arg upstream_source_commit "b079d9b8fd7e6414b95e16c7624a853cb10d0bf2" \
-            --arg fork_source_commit "$GITHUB_SHA" \
-            --arg build_timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --arg x86_archive "$x86_archive" \
-            --arg arm_archive "$arm_archive" \
-            '{
-              schema_version: 1,
-              package_version: $package_version,
-              release_tag: $release_tag,
-              upstream_source_commit: $upstream_source_commit,
-              fork_source_commit: $fork_source_commit,
-              godot_compatibility_minimum: "4.4",
-              architectures: ["linux-x86_64", "linux-arm64"],
-              godot_versions_used_for_validation: ["4.4.1", "4.7.2"],
-              build_timestamp: $build_timestamp,
-              archives: [
-                {architecture: "linux-x86_64", filename: $x86_archive},
-                {architecture: "linux-arm64", filename: $arm_archive}
-              ]
-            }' > "dist/addon-xo-${RELEASE_TAG}-linux.manifest.json"
+          cat > "dist/addon-xo-${RELEASE_TAG}-linux.manifest.json" <<EOF
+          {
+            "schema_version": 1,
+            "package_version": "${RELEASE_TAG#v}",
+            "release_tag": "$RELEASE_TAG",
+            "upstream_source_commit": "b079d9b8fd7e6414b95e16c7624a853cb10d0bf2",
+            "fork_source_commit": "$GITHUB_SHA",
+            "godot_compatibility_minimum": "4.4",
+            "architectures": ["linux-x86_64", "linux-arm64"],
+            "godot_versions_used_for_validation": ["4.4.1", "4.7.2"],
+            "build_timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "archives": [
+              {"architecture": "linux-x86_64", "filename": "addon-xo-${RELEASE_TAG}-linux-x86_64.zip"},
+              {"architecture": "linux-arm64", "filename": "addon-xo-${RELEASE_TAG}-linux-arm64.zip"}
+            ]
+          }
+          EOF
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: xo-linux-package

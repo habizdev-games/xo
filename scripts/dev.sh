@@ -13,20 +13,22 @@ PYTHON=python3
 if ! python3 -c "" 2>/dev/null; then
     PYTHON=python
 fi
-scripts/bootstrap.sh
-# The generated protocol and catalog files are committed. Check them when PyYAML is here.
-if "$PYTHON" -c "import yaml" 2>/dev/null; then
-    "$PYTHON" tools/gen_protocol.py --check
-    "$PYTHON" tools/gen_catalog.py --check
+if [ "${XO_SKIP_BUILD:-0}" != "1" ]; then
+    scripts/bootstrap.sh
+    # The generated protocol and catalog files are committed. Check them when PyYAML is here.
+    if "$PYTHON" -c "import yaml" 2>/dev/null; then
+        "$PYTHON" tools/gen_protocol.py --check
+        "$PYTHON" tools/gen_catalog.py --check
+    fi
+    cmake -S . -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE="$CONFIG" >/dev/null
+    cmake --build "$BUILD_DIR" --config "$CONFIG" -j "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 8)"
+    # A multi-config generator (Visual Studio on Windows) puts the programs in $CONFIG/.
+    UNIT_TESTS="$BUILD_DIR/xo_unit_tests"
+    if [ -d "$BUILD_DIR/$CONFIG" ] && [ ! -e "$UNIT_TESTS" ] && [ ! -e "$UNIT_TESTS.exe" ]; then
+        UNIT_TESTS="$BUILD_DIR/$CONFIG/xo_unit_tests"
+    fi
+    "$UNIT_TESTS"
 fi
-cmake -S . -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE="$CONFIG" >/dev/null
-cmake --build "$BUILD_DIR" --config "$CONFIG" -j "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 8)"
-# A multi-config generator (Visual Studio on Windows) puts the programs in $CONFIG/.
-UNIT_TESTS="$BUILD_DIR/xo_unit_tests"
-if [ -d "$BUILD_DIR/$CONFIG" ] && [ ! -e "$UNIT_TESTS" ] && [ ! -e "$UNIT_TESTS.exe" ]; then
-    UNIT_TESTS="$BUILD_DIR/$CONFIG/xo_unit_tests"
-fi
-"$UNIT_TESTS"
 # test_basic.py first, then every other group. XO_TESTS="scene node" picks some.
 status=0
 for t in basic ${XO_TESTS:-$(ls tests/integration/test_*.py | sed 's|.*/test_||; s|\.py$||' | grep -v '^basic$')}; do
