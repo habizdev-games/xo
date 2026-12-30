@@ -34,7 +34,7 @@ Exit codes: 30 when `xo` refuses the batch or the batch is not valid, 31 when a 
 Validation rules:
 
 - A step can set an exported property of a script only after an earlier step attaches that script. Put `script attach` before the `node property set` steps for that node.
-- Validation follows `node create`, `node delete`, `node rename`, `node move`, `node duplicate`, and `script attach`. It does not follow the nodes that a `ui build` step creates. If validation rejects a step that uses such a node, run the `ui build` command first, then run the batch.
+- Validation follows `node create`, `node delete`, `node rename`, `node move`, `node duplicate`, `script attach`, and nodes created by `ui build`.
 - Validation accepts any node below an instanced, moved, or renamed subtree, because it cannot see its contents. A step that validation cannot check gets the validation `unchecked`. The step still runs, and a failure still rolls back.
 - A negative number as a value needs no `"--"`. For other positional values that start with `-`, put `"--"` before the value. See the negative-value rule in SKILL.md.
 - A large batch is a good way to build a level. Write the steps to a JSON file, run it with `--dry-run`, and then run it without `--dry-run`.
