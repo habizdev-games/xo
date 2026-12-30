@@ -72,7 +72,7 @@ After you change a script that has `@export` properties, reload each open scene 
 Use `editor screenshot` to see what the editor or the game shows before and after a change. Follow the screenshot rules in step 4 of the session loop in SKILL.md: clear the selection first, and look at the image before you describe it.
 
 ```sh
-xo editor screenshot /tmp/shot.png                                       # the 3D viewport
+xo editor screenshot --source viewport /tmp/shot.png                     # the 3D viewport
 xo editor screenshot --source viewport2d /tmp/2d.png                     # the 2D viewport
 xo editor screenshot --source game /tmp/game.png                         # the running game
 xo editor screenshot --view-target "/Player,/Enemy" --coverage /tmp/shots.png
