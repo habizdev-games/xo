@@ -1,7 +1,9 @@
 # Builds xo and the extension, runs the unit tests on all three OSes, and runs
-# the integration tests against official headless Godot builds. Linux build
-# artifacts are staged once and reused by every Godot compatibility test and by
-# release packaging. Actions are pinned by commit SHA; the comment gives the tag.
+# the integration tests against official headless Godot builds. The Godot API
+# compatibility check (the oldest and the newest supported Godot) runs only on
+# Linux; the other OSes test only the newest Godot. Actions are pinned by commit
+# SHA; the comment gives the tag.
+# Linux release packaging reuses the tested build artifacts.
 #
 # The macOS jobs are optional and are off by default. To run them, set the
 # repository variable BUILD_MACOS to "true", or start a manual run with the
@@ -32,9 +34,6 @@ concurrency:
 
 env:
   GODOT_CPP_TAG: godot-4.4-stable
-  GODOT_COMPATIBILITY_MINIMUM: "4.4"
-  GODOT_VALIDATION_VERSIONS: "4.4.1,4.7.2"
-  UPSTREAM_SOURCE_COMMIT: b079d9b8fd7e6414b95e16c7624a853cb10d0bf2
 
 jobs:
   # Makes the job matrices. It removes the macOS entries unless macOS is on.
@@ -44,72 +43,29 @@ jobs:
     outputs:
       build: ${{ steps.matrix.outputs.build }}
       integration: ${{ steps.matrix.outputs.integration }}
-      release_tag: ${{ steps.release.outputs.release_tag }}
-      package_version: ${{ steps.release.outputs.package_version }}
-      archive_x86_64_name: ${{ steps.release.outputs.archive_x86_64_name }}
-      archive_arm64_name: ${{ steps.release.outputs.archive_arm64_name }}
-      manifest_name: ${{ steps.release.outputs.manifest_name }}
-      build_timestamp: ${{ steps.release.outputs.build_timestamp }}
-      fork_source_commit: ${{ steps.release.outputs.fork_source_commit }}
-      package: ${{ steps.release.outputs.package }}
-      publish: ${{ steps.release.outputs.publish }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Configure release identity
-        id: release
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          PUBLISH_INPUT: ${{ inputs.publish_release == true }}
-          FORK_SOURCE_COMMIT: ${{ github.sha }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          version="$(tr -d '[:space:]' < VERSION)"
-          release_tag="v${version}-internal.${FORK_SOURCE_COMMIT:0:7}"
-          package_version="${release_tag#v}"
-          package="false"
-          publish="false"
-          if [[ "$EVENT_NAME" == "push" ]]; then
-            package="true"
-            publish="true"
-          elif [[ "$EVENT_NAME" == "workflow_dispatch" && "$PUBLISH_INPUT" == "true" ]]; then
-            package="true"
-            publish="true"
-          fi
-          {
-            echo "release_tag=$release_tag"
-            echo "package_version=$package_version"
-            echo "archive_x86_64_name=addon-xo-${release_tag}-linux-x86_64.zip"
-            echo "archive_arm64_name=addon-xo-${release_tag}-linux-arm64.zip"
-            echo "manifest_name=addon-xo-${release_tag}-linux.manifest.json"
-            echo "build_timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            echo "fork_source_commit=$FORK_SOURCE_COMMIT"
-            echo "package=$package"
-            echo "publish=$publish"
-          } >> "$GITHUB_OUTPUT"
       - name: Select the platforms
         id: matrix
         env:
           MACOS: ${{ vars.BUILD_MACOS == 'true' || inputs.macos == true }}
         run: |
-          # Each native Linux architecture is built once, then its exact output
-          # is tested with every supported Godot version. windows-arm64 remains
-          # a cross build and cannot run unit tests on its x64 host.
+          # Build both native Linux architectures once. windows-arm64 is a
+          # cross build on the x64 runner; the unit tests cannot run there.
           build='[
-            {"name": "linux-x86_64", "os": "ubuntu-24.04", "cmake_args": "", "linux": true},
-            {"name": "linux-arm64", "os": "ubuntu-24.04-arm", "cmake_args": "", "linux": true},
-            {"name": "macos-universal", "os": "macos-14", "cmake_args": "-DCMAKE_OSX_ARCHITECTURES=\"arm64;x86_64\" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0", "linux": false},
-            {"name": "windows-arm64", "os": "windows-2022", "cmake_args": "-A ARM64", "cross": true, "linux": false}
+            {"name": "macos-universal", "os": "macos-14", "cmake_args": "-DCMAKE_OSX_ARCHITECTURES=\"arm64;x86_64\" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"},
+            {"name": "linux-x86_64", "os": "ubuntu-24.04", "cmake_args": ""},
+            {"name": "linux-arm64", "os": "ubuntu-24.04-arm", "cmake_args": ""},
+            {"name": "windows-arm64", "os": "windows-2022", "cmake_args": "-A ARM64", "cross": true}
           ]'
           # Linux tests all the supported Godot versions. The other OSes test
           # only the newest, for the OS-specific code.
           integration='[
-            {"name": "linux-x86_64", "os": "ubuntu-24.04", "godot": "4.4.1", "linux": true},
-            {"name": "linux-x86_64", "os": "ubuntu-24.04", "godot": "4.7.2", "linux": true},
-            {"name": "linux-arm64", "os": "ubuntu-24.04-arm", "godot": "4.4.1", "linux": true},
-            {"name": "linux-arm64", "os": "ubuntu-24.04-arm", "godot": "4.7.2", "linux": true},
-            {"name": "windows-x86_64", "os": "windows-2022", "godot": "4.7.2", "linux": false},
-            {"name": "macos-universal", "os": "macos-14", "godot": "4.7.2", "linux": false}
+            {"name": "linux-x86_64", "os": "ubuntu-24.04", "godot": "4.4.1"},
+            {"name": "linux-x86_64", "os": "ubuntu-24.04", "godot": "4.7.2"},
+            {"name": "linux-arm64", "os": "ubuntu-24.04-arm", "godot": "4.4.1"},
+            {"name": "linux-arm64", "os": "ubuntu-24.04-arm", "godot": "4.7.2"},
+            {"os": "windows-2022", "godot": "4.7.2"},
+            {"os": "macos-14", "godot": "4.7.2"}
           ]'
           if [ "$MACOS" != "true" ]; then
             echo "::notice::The macOS jobs are off (BUILD_MACOS is not 'true')"
@@ -119,9 +75,29 @@ jobs:
           echo "build=$(jq -c . <<< "$build")" >> "$GITHUB_OUTPUT"
           echo "integration=$(jq -c . <<< "$integration")" >> "$GITHUB_OUTPUT"
 
+  release:
+    name: release config
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      publish: ${{ steps.release.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Configure release
+        id: release
+        shell: bash
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          echo "tag=v${version}-internal.${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == "push" || "${{ inputs.publish_release }}" == "true" ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: build ${{ matrix.name }}
-    needs: config
+    needs: [config, release]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -143,7 +119,7 @@ jobs:
           python tools/gen_catalog.py --check
       - name: Configure
         env:
-          XO_RELEASE_TAG: ${{ needs.config.outputs.release_tag }}
+          XO_RELEASE_TAG: ${{ needs.release.outputs.publish == 'true' && needs.release.outputs.tag || '' }}
         shell: bash
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake_args }}
       - name: Build
@@ -154,13 +130,13 @@ jobs:
         shell: bash
         run: ctest --test-dir build -C Release --output-on-failure
       - name: Stage tested Linux output
-        if: ${{ matrix.linux }}
+        if: ${{ startsWith(matrix.os, 'ubuntu') }}
         shell: bash
         run: |
           set -euo pipefail
           tar -C build -czf "$RUNNER_TEMP/xo-stage-${{ matrix.name }}.tar.gz" xo addon
       - name: Upload staged Linux output
-        if: ${{ matrix.linux }}
+        if: ${{ startsWith(matrix.os, 'ubuntu') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: xo-stage-${{ matrix.name }}
@@ -169,7 +145,7 @@ jobs:
           retention-days: 7
 
   integration:
-    name: integration ${{ matrix.name }} godot ${{ matrix.godot }}
+    name: integration ${{ matrix.os }} godot ${{ matrix.godot }}
     needs: [config, build]
     runs-on: ${{ matrix.os }}
     strategy:
@@ -188,13 +164,13 @@ jobs:
       - name: Install PyYAML
         run: python -m pip install --quiet pyyaml
       - name: Download staged Linux output
-        if: ${{ matrix.linux }}
+        if: ${{ startsWith(matrix.os, 'ubuntu') }}
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: xo-stage-${{ matrix.name }}
           path: ${{ runner.temp }}/download
       - name: Extract staged Linux output
-        if: ${{ matrix.linux }}
+        if: ${{ startsWith(matrix.os, 'ubuntu') }}
         run: |
           set -euo pipefail
           mkdir -p build-package
@@ -202,12 +178,12 @@ jobs:
       - name: Fetch Godot ${{ matrix.godot }}
         run: echo "XO_GODOT=$(scripts/fetch-godot.sh ${{ matrix.godot }} "$RUNNER_TEMP/godot")" >> "$GITHUB_ENV"
       - name: Build and test non-Linux payload
-        if: ${{ !matrix.linux }}
+        if: ${{ !startsWith(matrix.os, 'ubuntu') }}
         # dev.sh builds Debug, runs the unit tests, then every integration suite.
         # Each suite uses its own runtime directory (tests/integration/harness.py).
         run: scripts/dev.sh
       - name: Test staged Linux payload
-        if: ${{ matrix.linux }}
+        if: ${{ startsWith(matrix.os, 'ubuntu') }}
         env:
           XO_BUILD_DIR: build-package
         run: |
@@ -221,8 +197,8 @@ jobs:
 
   assemble:
     name: package Linux releases
-    if: ${{ needs.config.outputs.package == 'true' }}
-    needs: [config, integration]
+    if: ${{ needs.release.outputs.publish == 'true' }}
+    needs: [release, integration]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -232,22 +208,15 @@ jobs:
           merge-multiple: true
       - name: Package native addon archives
         env:
-          ARCHIVE_X86_64_NAME: ${{ needs.config.outputs.archive_x86_64_name }}
-          ARCHIVE_ARM64_NAME: ${{ needs.config.outputs.archive_arm64_name }}
-          MANIFEST_NAME: ${{ needs.config.outputs.manifest_name }}
-          PACKAGE_VERSION: ${{ needs.config.outputs.package_version }}
-          RELEASE_TAG: ${{ needs.config.outputs.release_tag }}
-          FORK_SOURCE_COMMIT: ${{ needs.config.outputs.fork_source_commit }}
-          BUILD_TIMESTAMP: ${{ needs.config.outputs.build_timestamp }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
-          for entry in \
-            "linux-x86_64:$ARCHIVE_X86_64_NAME" \
-            "linux-arm64:$ARCHIVE_ARM64_NAME"; do
-            architecture="${entry%%:*}"
-            archive="${entry#*:}"
+          x86_archive="addon-xo-${RELEASE_TAG}-linux-x86_64.zip"
+          arm_archive="addon-xo-${RELEASE_TAG}-linux-arm64.zip"
+          for architecture in linux-x86_64 linux-arm64; do
+            archive="addon-xo-${RELEASE_TAG}-${architecture}.zip"
             extracted="$RUNNER_TEMP/package-$architecture"
             mkdir -p "$extracted/addons"
             tar -xzf "$RUNNER_TEMP/stages/xo-stage-$architecture.tar.gz" -C "$extracted"
@@ -257,46 +226,39 @@ jobs:
             (cd dist && sha256sum "$archive" > "$archive.sha256")
           done
           jq -n \
-            --arg package_version "$PACKAGE_VERSION" \
+            --arg package_version "${RELEASE_TAG#v}" \
             --arg release_tag "$RELEASE_TAG" \
-            --arg upstream_source_commit "$UPSTREAM_SOURCE_COMMIT" \
-            --arg fork_source_commit "$FORK_SOURCE_COMMIT" \
-            --arg godot_compatibility_minimum "$GODOT_COMPATIBILITY_MINIMUM" \
-            --arg godot_versions "$GODOT_VALIDATION_VERSIONS" \
-            --arg build_timestamp "$BUILD_TIMESTAMP" \
-            --arg archive_x86_64 "$ARCHIVE_X86_64_NAME" \
-            --arg archive_arm64 "$ARCHIVE_ARM64_NAME" \
+            --arg upstream_source_commit "b079d9b8fd7e6414b95e16c7624a853cb10d0bf2" \
+            --arg fork_source_commit "$GITHUB_SHA" \
+            --arg build_timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg x86_archive "$x86_archive" \
+            --arg arm_archive "$arm_archive" \
             '{
               schema_version: 1,
               package_version: $package_version,
               release_tag: $release_tag,
               upstream_source_commit: $upstream_source_commit,
               fork_source_commit: $fork_source_commit,
-              godot_compatibility_minimum: $godot_compatibility_minimum,
+              godot_compatibility_minimum: "4.4",
               architectures: ["linux-x86_64", "linux-arm64"],
-              godot_versions_used_for_validation: ($godot_versions | split(",")),
+              godot_versions_used_for_validation: ["4.4.1", "4.7.2"],
               build_timestamp: $build_timestamp,
               archives: [
-                {architecture: "linux-x86_64", filename: $archive_x86_64},
-                {architecture: "linux-arm64", filename: $archive_arm64}
+                {architecture: "linux-x86_64", filename: $x86_archive},
+                {architecture: "linux-arm64", filename: $arm_archive}
               ]
-            }' > "dist/$MANIFEST_NAME"
+            }' > "dist/addon-xo-${RELEASE_TAG}-linux.manifest.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: xo-linux-package
-          path: |
-            dist/${{ needs.config.outputs.archive_x86_64_name }}
-            dist/${{ needs.config.outputs.archive_x86_64_name }}.sha256
-            dist/${{ needs.config.outputs.archive_arm64_name }}
-            dist/${{ needs.config.outputs.archive_arm64_name }}.sha256
-            dist/${{ needs.config.outputs.manifest_name }}
+          path: dist/
           if-no-files-found: error
           retention-days: 30
 
   publish:
     name: publish immutable pre-release
-    if: ${{ needs.config.outputs.publish == 'true' }}
-    needs: [config, assemble]
+    if: ${{ needs.release.outputs.publish == 'true' }}
+    needs: [release, assemble]
     concurrency:
       group: publish-${{ github.sha }}
       cancel-in-progress: false
@@ -311,11 +273,7 @@ jobs:
       - name: Publish release once
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.config.outputs.release_tag }}
-          FORK_SOURCE_COMMIT: ${{ needs.config.outputs.fork_source_commit }}
-          ARCHIVE_X86_64_NAME: ${{ needs.config.outputs.archive_x86_64_name }}
-          ARCHIVE_ARM64_NAME: ${{ needs.config.outputs.archive_arm64_name }}
-          MANIFEST_NAME: ${{ needs.config.outputs.manifest_name }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
@@ -323,13 +281,13 @@ jobs:
             echo "Release $RELEASE_TAG already exists; leaving immutable assets unchanged."
             gh release download "$RELEASE_TAG" \
               --repo "$GITHUB_REPOSITORY" \
-              --pattern "$MANIFEST_NAME" \
+              --pattern "addon-xo-${RELEASE_TAG}-linux.manifest.json" \
               --dir "$RUNNER_TEMP/existing" \
               --clobber
             published_commit="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["fork_source_commit"])' \
-              "$RUNNER_TEMP/existing/$MANIFEST_NAME")"
-            if [[ "$published_commit" != "$FORK_SOURCE_COMMIT" ]]; then
-              echo "Release tag $RELEASE_TAG is already attached to $published_commit, not $FORK_SOURCE_COMMIT." >&2
+              "$RUNNER_TEMP/existing/addon-xo-${RELEASE_TAG}-linux.manifest.json")"
+            if [[ "$published_commit" != "$GITHUB_SHA" ]]; then
+              echo "Release tag $RELEASE_TAG is already attached to $published_commit, not $GITHUB_SHA." >&2
               exit 1
             fi
             exit 0
@@ -339,13 +297,13 @@ jobs:
             exit 1
           fi
           gh release create "$RELEASE_TAG" \
-            "$RUNNER_TEMP/package/$ARCHIVE_X86_64_NAME" \
-            "$RUNNER_TEMP/package/$ARCHIVE_X86_64_NAME.sha256" \
-            "$RUNNER_TEMP/package/$ARCHIVE_ARM64_NAME" \
-            "$RUNNER_TEMP/package/$ARCHIVE_ARM64_NAME.sha256" \
-            "$RUNNER_TEMP/package/$MANIFEST_NAME" \
+            "$RUNNER_TEMP/package/addon-xo-${RELEASE_TAG}-linux-x86_64.zip" \
+            "$RUNNER_TEMP/package/addon-xo-${RELEASE_TAG}-linux-x86_64.zip.sha256" \
+            "$RUNNER_TEMP/package/addon-xo-${RELEASE_TAG}-linux-arm64.zip" \
+            "$RUNNER_TEMP/package/addon-xo-${RELEASE_TAG}-linux-arm64.zip.sha256" \
+            "$RUNNER_TEMP/package/addon-xo-${RELEASE_TAG}-linux.manifest.json" \
             --repo "$GITHUB_REPOSITORY" \
-            --target "$FORK_SOURCE_COMMIT" \
+            --target "$GITHUB_SHA" \
             --prerelease \
             --title "xo $RELEASE_TAG (internal Linux)" \
-            --notes "Immutable internal Linux binary release for fork commit \`$FORK_SOURCE_COMMIT\`, based on upstream commit \`$UPSTREAM_SOURCE_COMMIT\`."
+            --notes "Immutable internal Linux binary release for fork commit \`$GITHUB_SHA\`."
