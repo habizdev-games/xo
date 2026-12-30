@@ -80,7 +80,7 @@ Most compile errors come from `:=` on a value that has no static type. GDScript 
 
 ### Recipes
 
-Use `xo eval --file` for these tasks. No structured command does them.
+Use `xo eval --file` for these tasks.
 
 - **Make an instance editable**, so that the save keeps the changes to its child nodes:
 
