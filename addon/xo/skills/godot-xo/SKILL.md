@@ -25,7 +25,7 @@ The guidance in this skill is a set of defaults. It is not a standard that a pro
 ## Acting on the project with `xo`
 
 <!--xo-cli-only-->
-The `xo` command controls a running Godot editor from the shell. The editor must have the xo addon (a GDExtension in `res://addons/xo/`). <!--xo-direct-only--><!--xo-path-only-->The command might not be on the path, so run it as {{xo}}.<!--xo-quoted-only--> Keep the quotes. In PowerShell, put `&` before the quoted path.<!--/xo-quoted-only--><!--/xo-path-only--><!--xo-name-only-->Run it as `xo`.<!--/xo-name-only--> <!--/xo-direct-only-->Use `xo` when the user asks you to inspect, change, or run a Godot project that is open in the editor. Use it instead of direct file edits or other indirect methods. The editor can keep unsaved changes that are not on the disk, so read and write project files through `xo`. Each `xo` edit goes into the undo history of the editor.
+The `xo` command controls a running Godot editor from the shell. The editor must have the xo addon (a GDExtension in `res://addons/xo/`). <!--xo-direct-only--><!--xo-path-only-->The command might not be on the path, so run it as {{xo}}.<!--xo-quoted-only--> Keep the quotes. In PowerShell, put `&` before the quoted path.<!--/xo-quoted-only--><!--/xo-path-only--><!--xo-name-only-->Run it as `xo`.<!--/xo-name-only--> <!--/xo-direct-only-->Use `xo` when the user asks you to inspect, change, or run a Godot project that is open in the editor. Use it instead of direct file edits or other indirect methods. The editor can keep unsaved changes that are not on the disk, so read and write project files through `xo`.
 <!--xo-bundled-only-->
 
 ### Running `xo`
